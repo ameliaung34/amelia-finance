@@ -575,7 +575,12 @@ select option{background:var(--bg);color:var(--l1)}
     <div class="row" onclick="document.getElementById('importFile').click()" style="cursor:pointer"><span class="rl">Import Backup</span><span class="rv dim">JSON →</span></div>
   </div>
   <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
-  <div class="card" style="margin-top:8px"><div class="row"><span style="font-size:12px;color:var(--l3)">v6.0 · Data stored locally · Private · Not accessible remotely</span></div></div>
+  <div class="card" style="margin-top:8px">
+    <div class="row"><span style="font-size:12px;color:var(--l3)">v6.0 · Firebase synced · Google login protected</span></div>
+  </div>
+  <div style="margin-top:8px">
+    <button class="btn" style="background:transparent;border:1px solid var(--border);color:var(--l2)" onclick="window.signOutUser && window.signOutUser()">Sign Out</button>
+  </div>
 </div>
 
 <!-- SUB-PAGE: ALLOCATION TARGETS -->
@@ -667,22 +672,39 @@ select option{background:var(--bg);color:var(--l1)}
 <script>
 // ─── STORAGE ───────────────────────────────────────────────────────────
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v!==null?JSON.parse(v):d}catch{return d}};
-const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const sv=(k,v)=>{
+  try{localStorage.setItem(k,JSON.stringify(v))}catch{}
+  // Expose to window so Firebase module can read latest values
+  window[k]=v;
+  // Trigger cloud save
+  if(window.saveToCloud) window.saveToCloud();
+};
 
 const FKEY='d7o0sv9r01qs975tpn20d7o0sv9r01qs975tpn2g';
 const FAPI='https://finnhub.io/api/v1';
 
-let txs=ld('txs',[]);
+// Expose all state vars globally for Firebase module access
+let txs=ld('txs',[]);     window.txs=txs;
 let cfs=ld('cfs',[]);
+window.cfs=cfs;
 let qi=ld('qi',[]);
+window.qi=qi;
 let wl=ld('wl',[]);
+window.wl=wl;
 let lp=ld('lp',{});
+window.lp=lp;
 let tgt=ld('tgt',{VOO:55,VGT:28,SCHD:17});
+window.tgt=tgt;
 let cats=ld('cats',['Salary','Bonus','Dividends','Investment','Housing','Car','Parking','Utilities','Living','Other']);
+window.cats=cats;
 let brokers=ld('brokers',['Well Link','IBKR','Binance','Other']);
+window.brokers=brokers;
 let nwh=ld('nwh',[]);
+window.nwh=nwh;
 let mopRate=ld('mopRate',0.1241);
+window.mopRate=mopRate;
 let isDark=ld('theme','dark')==='dark';
+window.isDark=isDark;
 
 const safe=n=>isFinite(n)&&!isNaN(n)?n:0;
 const fM=n=>'MOP '+Math.round(safe(n)).toLocaleString('en-US');
@@ -694,7 +716,7 @@ const usdMop=()=>mopRate>0?1/mopRate:8.07;
 let txType='Buy',cfDir='IN',cfCur='MOP',curPage='home';
 
 // ─── THEME ─────────────────────────────────────────────────────────────
-function applyTheme(){
+window.applyTheme=function applyTheme(){
   document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
   const t=document.getElementById('themeToggle');
   if(t)t.classList.toggle('on',isDark);
@@ -1287,11 +1309,207 @@ function removeBroker(i){
   renderBrokerRows();buildBrokerSelect();
 }
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
-function renderAll(){renderHome();renderMarkets();renderTrades();renderCash();renderDCA();renderSettings()}
+window.renderAll=function renderAll(){renderHome();renderMarkets();renderTrades();renderCash();renderDCA();renderSettings()}
 
 document.addEventListener('DOMContentLoaded',()=>{
   buildBrokerSelect();buildCatSelect();renderAll();fetchMopRate();fetchAllPrices();
 });
 </script>
+
+<!-- LOGIN OVERLAY -->
+<div id="loginOverlay" style="
+  position:fixed;inset:0;z-index:9999;
+  background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:32px;text-align:center;
+">
+  <div style="font-size:26px;font-weight:800;letter-spacing:-.5px;color:var(--l1);margin-bottom:8px">Amelia Finance</div>
+  <div style="font-size:14px;color:var(--l2);margin-bottom:48px">Your private financial command center</div>
+  <button id="googleSignInBtn" onclick="signInWithGoogle()" style="
+    display:flex;align-items:center;gap:12px;
+    background:var(--glass2);
+    border:1px solid var(--border);
+    border-radius:14px;padding:14px 24px;
+    color:var(--l1);font-family:-apple-system,Inter,sans-serif;
+    font-size:16px;font-weight:600;cursor:pointer;
+    backdrop-filter:var(--blur);
+    box-shadow:var(--sh);width:100%;max-width:280px;justify-content:center;
+  ">
+    <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+    Continue with Google
+  </button>
+  <div id="loginStatus" style="font-size:12px;color:var(--l3);margin-top:20px"></div>
+  <div style="font-size:11px;color:var(--l3);margin-top:32px;max-width:260px;line-height:1.6">Your data is encrypted and only accessible with your Google account</div>
+</div>
+
+<!-- SYNC INDICATOR -->
+<div id="syncIndicator" style="
+  position:fixed;top:60px;right:16px;z-index:200;
+  font-size:11px;color:var(--l3);
+  display:none;align-items:center;gap:4px;
+  background:var(--glass);backdrop-filter:var(--blur);
+  border:1px solid var(--border);border-radius:20px;
+  padding:4px 10px;
+">
+  <span id="syncDot" style="width:6px;height:6px;border-radius:50%;background:var(--l3);display:inline-block"></span>
+  <span id="syncText">Syncing...</span>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
+  from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+import { getFirestore, doc, setDoc, getDoc, onSnapshot }
+  from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD38ySk7Cy1xMLlyRNry_PctOxkjk8TabQ",
+  authDomain: "amelia-finance-283ba.firebaseapp.com",
+  projectId: "amelia-finance-283ba",
+  storageBucket: "amelia-finance-283ba.firebasestorage.app",
+  messagingSenderId: "832600847970",
+  appId: "1:832600847970:web:cb6d53cf4e5ea8f008833b"
+};
+
+const app   = initializeApp(firebaseConfig);
+const auth  = getAuth(app);
+const db    = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+let currentUID = null;
+let unsubscribe = null;
+let saveTimer   = null;
+
+// ── SIGN IN ──────────────────────────────────────────────────────────────
+window.signInWithGoogle = async function() {
+  const status = document.getElementById('loginStatus');
+  if(status) status.textContent = 'Signing in...';
+  try {
+    await signInWithPopup(auth, provider);
+  } catch(e) {
+    if(status) status.textContent = 'Sign in failed — please try again';
+    console.error(e);
+  }
+};
+
+window.signOutUser = async function() {
+  if(unsubscribe) unsubscribe();
+  await signOut(auth);
+  currentUID = null;
+  document.getElementById('loginOverlay').style.display = 'flex';
+};
+
+// ── AUTH STATE ───────────────────────────────────────────────────────────
+onAuthStateChanged(auth, async user => {
+  const overlay = document.getElementById('loginOverlay');
+  if(user) {
+    currentUID = user.uid;
+    if(overlay) overlay.style.display = 'none';
+    await loadFromCloud();
+    listenForChanges();
+    showSyncIndicator('Synced', true);
+  } else {
+    currentUID = null;
+    if(overlay) overlay.style.display = 'flex';
+  }
+});
+
+// ── LOAD FROM CLOUD ──────────────────────────────────────────────────────
+async function loadFromCloud() {
+  if(!currentUID) return;
+  try {
+    const ref  = doc(db, 'users', currentUID, 'data', 'main');
+    const snap = await getDoc(ref);
+    if(snap.exists()) {
+      const d = snap.data();
+      // Merge cloud data into localStorage and app state
+      if(d.txs)      { window.txs      = d.txs;      localStorage.setItem('txs',      JSON.stringify(d.txs)); }
+      if(d.cfs)      { window.cfs      = d.cfs;      localStorage.setItem('cfs',      JSON.stringify(d.cfs)); }
+      if(d.qi)       { window.qi       = d.qi;        localStorage.setItem('qi',       JSON.stringify(d.qi)); }
+      if(d.wl)       { window.wl       = d.wl;        localStorage.setItem('wl',       JSON.stringify(d.wl)); }
+      if(d.tgt)      { window.tgt      = d.tgt;       localStorage.setItem('tgt',      JSON.stringify(d.tgt)); }
+      if(d.cats)     { window.cats     = d.cats;      localStorage.setItem('cats',     JSON.stringify(d.cats)); }
+      if(d.brokers)  { window.brokers  = d.brokers;   localStorage.setItem('brokers',  JSON.stringify(d.brokers)); }
+      if(d.nwh)      { window.nwh      = d.nwh;       localStorage.setItem('nwh',      JSON.stringify(d.nwh)); }
+      if(d.mopRate)  { window.mopRate  = d.mopRate;   localStorage.setItem('mopRate',  JSON.stringify(d.mopRate)); }
+      if(d.isDark!=null){ window.isDark = d.isDark;   localStorage.setItem('theme',    d.isDark?'dark':'light'); }
+      window.renderAll && window.renderAll();
+      window.applyTheme && window.applyTheme();
+    }
+  } catch(e) { console.error('Load error:', e); }
+}
+
+// ── REAL-TIME LISTENER ────────────────────────────────────────────────────
+function listenForChanges() {
+  if(!currentUID) return;
+  if(unsubscribe) unsubscribe();
+  const ref = doc(db, 'users', currentUID, 'data', 'main');
+  unsubscribe = onSnapshot(ref, snap => {
+    if(snap.metadata.hasPendingWrites) return; // skip our own writes
+    if(snap.exists()) {
+      const d = snap.data();
+      let changed = false;
+      const fields = ['txs','cfs','qi','wl','tgt','cats','brokers','nwh','mopRate'];
+      fields.forEach(f => {
+        if(d[f] !== undefined) {
+          const current = JSON.stringify(window[f]);
+          const incoming = JSON.stringify(d[f]);
+          if(current !== incoming) {
+            window[f] = d[f];
+            localStorage.setItem(f, JSON.stringify(d[f]));
+            changed = true;
+          }
+        }
+      });
+      if(changed) {
+        window.renderAll && window.renderAll();
+        showSyncIndicator('Synced', true);
+      }
+    }
+  });
+}
+
+// ── SAVE TO CLOUD (debounced 1.5s) ───────────────────────────────────────
+window.saveToCloud = function() {
+  if(!currentUID) return;
+  clearTimeout(saveTimer);
+  showSyncIndicator('Saving...', false);
+  saveTimer = setTimeout(async () => {
+    try {
+      const ref = doc(db, 'users', currentUID, 'data', 'main');
+      await setDoc(ref, {
+        txs:     window.txs     || [],
+        cfs:     window.cfs     || [],
+        qi:      window.qi      || [],
+        wl:      window.wl      || [],
+        tgt:     window.tgt     || {},
+        cats:    window.cats    || [],
+        brokers: window.brokers || [],
+        nwh:     window.nwh     || [],
+        mopRate: window.mopRate || 0.1241,
+        isDark:  window.isDark  ?? true,
+        updatedAt: new Date().toISOString()
+      });
+      showSyncIndicator('Synced', true);
+    } catch(e) {
+      showSyncIndicator('Sync failed', false);
+      console.error('Save error:', e);
+    }
+  }, 1500);
+};
+
+// ── SYNC INDICATOR ───────────────────────────────────────────────────────
+function showSyncIndicator(text, success) {
+  const el  = document.getElementById('syncIndicator');
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncText');
+  if(!el) return;
+  el.style.display = 'flex';
+  if(txt) txt.textContent = text;
+  if(dot) dot.style.background = success ? 'var(--green)' : 'var(--l3)';
+  clearTimeout(window._syncHideTimer);
+  if(success) window._syncHideTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
+}
+</script>
+
 </body>
-</html>
